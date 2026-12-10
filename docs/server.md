@@ -12,6 +12,8 @@ make check          # build, test and lint
 curl http://127.0.0.1:6400/api/v1/health
 ```
 
+`bin/plumbix` is the build's output and every build rewrites it, a build of a half-finished branch as much as one of `main`; on macOS, rewriting the file of a running process also kills that process. Anything that runs unattended (a service manager starting `plumbix serve`, the review loop, the MCP entry of an agent session) should run an installed copy instead: `make install` builds and copies the binary to `$(PREFIX)/bin/plumbix`, `PREFIX` defaulting to `~/.local`, and that copy changes only when you install. A running process keeps the binary it started from, so restart the services afterwards; under launchd, `launchctl kickstart -k gui/$(id -u)/<label>`.
+
 ## The API token
 
 Plumbix listens only on loopback addresses. On first start it writes a random API token to `~/.plumbix/api-token`, readable only by you. Every API call except the health check needs it:

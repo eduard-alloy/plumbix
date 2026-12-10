@@ -26,7 +26,7 @@ plumbix serve &          # listens on 127.0.0.1:6400 only; writes your API token
 plumbix login            # a one-time link that signs your browser in; open Images there and build the two shipped validator images
 ```
 
-The checksums are in `checksums.txt` beside the binaries. To build from source instead: Go 1.27, and Node 20 with npm for the web interface (a Go-only build works without it); `git clone https://github.com/eduard-alloy/plumbix && cd plumbix && make build images` gives you `bin/plumbix` and the validator images, and the commands below work the same with `./bin/plumbix`.
+The checksums are in `checksums.txt` beside the binaries. To build from source instead: Go 1.27, and Node 20 with npm for the web interface (a Go-only build works without it); `git clone https://github.com/eduard-alloy/plumbix && cd plumbix && make build images` gives you `bin/plumbix` and the validator images, and the commands below work the same with `./bin/plumbix`; `make install` puts a copy in `~/.local/bin` for anything that runs unattended ([docs/server.md](docs/server.md#build)).
 
 Register a repository. A bare repository on your disk is enough to try it; you and your agents push branches to it.
 

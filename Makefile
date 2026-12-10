@@ -3,10 +3,22 @@ SHELL := bash
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: build web test lint check integration images live docs-check release
+.PHONY: build web test lint check integration images live docs-check release install
 
 build: web
 	go build -ldflags "$(LDFLAGS)" -o bin/plumbix ./cmd/plumbix
+
+# The copy the machine runs. bin/plumbix is the build's output and is
+# rewritten by every build, of a half-finished branch as much as of main;
+# the services (launchd agents, the MCP entry, the review loop) run the
+# installed copy, which changes only when someone installs. A running
+# process keeps the inode it started from, so restart the services after
+# installing.
+PREFIX ?= $(HOME)/.local
+install: build
+	install -d "$(PREFIX)/bin"
+	install -m 755 bin/plumbix "$(PREFIX)/bin/plumbix"
+	@echo "installed $(PREFIX)/bin/plumbix ($(VERSION)); restart running services to pick it up"
 
 # The browser app. Its build output in web/dist is embedded into the binary.
 web/node_modules: web/package.json web/package-lock.json
