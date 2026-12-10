@@ -27,15 +27,17 @@ install: build
 # that is not loaded is skipped, so a machine without the agents is left
 # alone; kickstart -k ends whatever the server is doing at that moment.
 restart-services:
-	@restarted=0; \
+	@restarted=0; failed=0; \
 	if [ "$$(uname -s)" = Darwin ] && command -v launchctl >/dev/null 2>&1; then \
 	  for l in $(LAUNCHD_LABELS); do \
 	    if launchctl print "gui/$$(id -u)/$$l" >/dev/null 2>&1; then \
-	      launchctl kickstart -k "gui/$$(id -u)/$$l" && echo "restarted $$l" && restarted=1; \
+	      if launchctl kickstart -k "gui/$$(id -u)/$$l"; then echo "restarted $$l"; restarted=1; \
+	      else echo "failed to restart $$l" >&2; failed=1; fi; \
 	    fi; \
 	  done; \
 	fi; \
-	[ "$$restarted" = 1 ] || echo "no launchd agent restarted; restart whatever runs $(PREFIX)/bin/plumbix"
+	[ "$$restarted" = 1 ] || [ "$$failed" = 1 ] || echo "no launchd agent restarted; restart whatever runs $(PREFIX)/bin/plumbix"; \
+	[ "$$failed" = 0 ]
 
 # The browser app. Its build output in web/dist is embedded into the binary.
 web/node_modules: web/package.json web/package-lock.json
