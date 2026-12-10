@@ -3,7 +3,7 @@ SHELL := bash
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: build web test lint check integration images live docs-check release install
+.PHONY: build web test lint check integration images live docs-check release install restart-services
 
 build: web
 	go build -ldflags "$(LDFLAGS)" -o bin/plumbix ./cmd/plumbix
@@ -12,13 +12,30 @@ build: web
 # rewritten by every build, of a half-finished branch as much as of main;
 # the services (launchd agents, the MCP entry, the review loop) run the
 # installed copy, which changes only when someone installs. A running
-# process keeps the inode it started from, so restart the services after
-# installing.
+# process keeps the inode it started from, so install restarts the
+# launchd agents named in LAUNCHD_LABELS that are loaded (macOS only;
+# anywhere else, or with none loaded, it prints what to restart).
 PREFIX ?= $(HOME)/.local
+LAUNCHD_LABELS ?= com.plumbix.serve com.plumbix.review
 install: build
 	install -d "$(PREFIX)/bin"
 	install -m 755 bin/plumbix "$(PREFIX)/bin/plumbix"
-	@echo "installed $(PREFIX)/bin/plumbix ($(VERSION)); restart running services to pick it up"
+	@echo "installed $(PREFIX)/bin/plumbix ($(VERSION))"
+	@$(MAKE) --no-print-directory restart-services
+
+# Restart the loaded launchd agents that run the installed copy. A label
+# that is not loaded is skipped, so a machine without the agents is left
+# alone; kickstart -k ends whatever the server is doing at that moment.
+restart-services:
+	@restarted=0; \
+	if [ "$$(uname -s)" = Darwin ] && command -v launchctl >/dev/null 2>&1; then \
+	  for l in $(LAUNCHD_LABELS); do \
+	    if launchctl print "gui/$$(id -u)/$$l" >/dev/null 2>&1; then \
+	      launchctl kickstart -k "gui/$$(id -u)/$$l" && echo "restarted $$l" && restarted=1; \
+	    fi; \
+	  done; \
+	fi; \
+	[ "$$restarted" = 1 ] || echo "no launchd agent restarted; restart whatever runs $(PREFIX)/bin/plumbix"
 
 # The browser app. Its build output in web/dist is embedded into the binary.
 web/node_modules: web/package.json web/package-lock.json
