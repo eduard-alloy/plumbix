@@ -142,7 +142,23 @@ func TestRecordExternalMergeOfUnapprovedChange(t *testing.T) {
 	}
 }
 
-// setMerger flips the harness repository to GitHub-merged.
+// TestMergeRefusedWhenAzureDevOpsMerges (WU-085, A56): Plumbix does not
+// merge an Azure DevOps pull request; the refusal names the host.
+func TestMergeRefusedWhenAzureDevOpsMerges(t *testing.T) {
+	h := newHarness(t, Config{})
+	setMerger(t, h, change.MergerAzureDevOps)
+	h.repo.Commit("feat", map[string]string{"feat.go": "package x\n"}, "work")
+	c := h.prChange("feat", 1)
+	if r := h.validate(c.ID); r.Outcome != change.Approved {
+		t.Fatalf("outcome = %s", r.Outcome)
+	}
+	_, err := h.eng.Merge(ctx, c.ID)
+	if !errors.Is(err, ErrAzureDevOpsMerges) || !strings.Contains(err.Error(), "pull request #1") {
+		t.Fatalf("merge of a PR change: %v, want ErrAzureDevOpsMerges", err)
+	}
+}
+
+// setMerger sets who merges the harness repository's pull requests.
 func setMerger(t *testing.T, h *harness, merger string) {
 	t.Helper()
 	if err := h.db.UpdateRepoMerging(ctx, h.repoID, true, merger); err != nil {

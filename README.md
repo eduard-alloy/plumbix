@@ -137,6 +137,7 @@ Every change to this repository goes through Plumbix: four steps build, test and
 - [docs/criteria.md](docs/criteria.md): acceptance criteria and criteria sets.
 - [docs/reviews.md](docs/reviews.md): reviewer profiles, the external review loop, what happens when a review cannot be answered.
 - [docs/github.md](docs/github.md): gating GitHub pull requests.
+- [docs/azuredevops.md](docs/azuredevops.md): Azure DevOps pull requests as changes; what works today and what does not yet.
 - [ARCHITECTURE.md](ARCHITECTURE.md): components, the pipeline file, the validator contract, every design decision. [PROJECT.md](PROJECT.md): purpose, features, roadmap. [CONSTRAINTS.md](CONSTRAINTS.md): what implementation taught.
 - [contracts/](contracts/): the OpenAPI description, the event and verdict schemas, the check-run and launcher contracts.
 

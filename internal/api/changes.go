@@ -259,6 +259,10 @@ func (h *changeHandlers) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "not_plumbix_branch", err.Error())
 	case errors.Is(err, engine.ErrGitHubMerges):
 		writeError(w, http.StatusConflict, "github_merges", err.Error())
+	case errors.Is(err, engine.ErrAzureDevOpsMerges):
+		writeError(w, http.StatusConflict, "azuredevops_merges", err.Error())
+	case errors.Is(err, change.ErrPullRequestRequired):
+		writeError(w, http.StatusConflict, "pull_request_required", err.Error())
 	case errors.Is(err, gitops.ErrMergeConflict):
 		writeError(w, http.StatusConflict, "merge_conflict", err.Error())
 	case errors.Is(err, gitops.ErrPushRefused):

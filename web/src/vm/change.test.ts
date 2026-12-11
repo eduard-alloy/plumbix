@@ -270,6 +270,7 @@ describe('merge record (WU-063)', () => {
     expect(changeView({ ...base, merge: { commit: 'abc'.padEnd(40, '0'), previous: 'def'.padEnd(40, '0'), strategy: 'squash', run_id: 'r', merged_at: at } }, approvedRuns, plumbix, undefined, NOW).verdict.record?.mergedBy).toBe('Plumbix')
     expect(changeView({ ...base, merge: { commit: 'abc'.padEnd(40, '0'), previous: 'def'.padEnd(40, '0'), strategy: 'github', run_id: 'r', merged_by: 'lead', merged_at: at } }, approvedRuns, plumbix, undefined, NOW).verdict.record?.mergedBy).toBe('GitHub, by lead')
     expect(changeView({ ...base, merge: { commit: 'abc'.padEnd(40, '0'), previous: 'def'.padEnd(40, '0'), strategy: 'github', run_id: 'r', merged_by: 'eduard', auto_merge: true, merged_at: at } }, approvedRuns, plumbix, undefined, NOW).verdict.record?.mergedBy).toBe('GitHub auto-merge, requested by eduard')
+    expect(changeView({ ...base, merge: { commit: 'abc'.padEnd(40, '0'), previous: 'def'.padEnd(40, '0'), strategy: 'azuredevops', run_id: 'r', merged_by: 'ana@example.com', merged_at: at } }, approvedRuns, plumbix, undefined, NOW).verdict.record?.mergedBy).toBe('Azure DevOps, by ana@example.com')
   })
 })
 

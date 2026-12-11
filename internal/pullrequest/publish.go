@@ -2,6 +2,7 @@ package pullrequest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -33,6 +34,9 @@ type Publisher struct {
 	mu    sync.Mutex
 	gates map[string]int64 // check-run id of the running gate, by run id
 	order []string         // run ids in insertion order, to bound gates
+	// unsupported holds the repositories already told that their host
+	// takes no verdicts yet, so it is said once (WU-085).
+	unsupported map[string]bool
 }
 
 // maxGates bounds the running gates remembered: a run whose run.finished
@@ -77,8 +81,28 @@ func (p *Publisher) drain(ctx context.Context, sub *events.Subscription) {
 	}
 }
 
-// Handle posts what one event calls for.
+// Handle posts what one event calls for. A host whose adapter does not
+// publish verdicts yet is not an error on every event: the log says so
+// once per repository.
 func (p *Publisher) Handle(ctx context.Context, e events.Event) error {
+	err := p.handle(ctx, e)
+	if !errors.Is(err, host.ErrNotSupported) {
+		return err
+	}
+	p.mu.Lock()
+	said := p.unsupported[e.RepoID]
+	if p.unsupported == nil {
+		p.unsupported = map[string]bool{}
+	}
+	p.unsupported[e.RepoID] = true
+	p.mu.Unlock()
+	if !said {
+		p.Log.Warn("verdicts are not published on this repository's pull requests: its host's adapter does not post them yet", "repo", e.RepoID, "change", e.ChangeID, "err", err)
+	}
+	return nil
+}
+
+func (p *Publisher) handle(ctx context.Context, e events.Event) error {
 	if e.ChangeID == "" {
 		return nil
 	}

@@ -61,6 +61,9 @@ func (e *Engine) Merge(ctx context.Context, changeID string) (change.Change, err
 	if repo.Merger == change.MergerGitHub && c.PullRequest != nil {
 		return change.Change{}, fmt.Errorf("%w: merge pull request #%d on GitHub and Plumbix records it", ErrGitHubMerges, c.PullRequest.Number)
 	}
+	if repo.Merger == change.MergerAzureDevOps && c.PullRequest != nil {
+		return change.Change{}, fmt.Errorf("%w: complete pull request #%d on Azure DevOps and Plumbix records it", ErrAzureDevOpsMerges, c.PullRequest.Number)
+	}
 	m, err := e.fetch(ctx, repo)
 	if err != nil {
 		return change.Change{}, err

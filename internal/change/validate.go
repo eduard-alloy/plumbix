@@ -405,25 +405,37 @@ func ValidBranch(name string) bool {
 
 // normalizeMerging checks a repository's pull_requests and merger against
 // its host and returns the merger to store: the given one, or the default
-// for the pull_requests value (github with pull requests, plumbix without).
-// Registration and the settings update (WU-055) share the rules.
+// for the pull_requests value (the host with pull requests, plumbix
+// without). Registration and the settings update (WU-055) share the rules.
+// Plumbix does not merge Azure DevOps pull requests (WU-085, A56), so
+// there the host is the only merger once pull requests are watched.
 func normalizeMerging(host string, pullRequests bool, merger string, ps *problems) string {
-	if pullRequests && host != HostGitHub {
-		ps.add("pull_requests", "only GitHub repositories have pull requests Plumbix can watch")
+	if pullRequests && host != HostGitHub && host != HostAzureDevOps {
+		ps.add("pull_requests", "only GitHub and Azure DevOps repositories have pull requests Plumbix can watch")
 	}
 	switch merger {
 	case "":
-		if pullRequests {
+		switch {
+		case pullRequests && host == HostAzureDevOps:
+			return MergerAzureDevOps
+		case pullRequests:
 			return MergerGitHub
 		}
 		return MergerPlumbix
 	case MergerPlumbix:
+		if pullRequests && host == HostAzureDevOps {
+			ps.add("merger", "Plumbix does not merge Azure DevOps pull requests; the merger is azuredevops")
+		}
 	case MergerGitHub:
 		if host != HostGitHub {
 			ps.add("merger", "github merges only GitHub repositories")
 		}
+	case MergerAzureDevOps:
+		if host != HostAzureDevOps {
+			ps.add("merger", "azuredevops merges only Azure DevOps repositories")
+		}
 	default:
-		ps.add("merger", "must be plumbix or github")
+		ps.add("merger", "must be plumbix, github or azuredevops")
 	}
 	return merger
 }

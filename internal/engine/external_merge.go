@@ -15,19 +15,24 @@ import (
 // requests, so Plumbix does not push this change (WU-054).
 var ErrGitHubMerges = errors.New("GitHub merges this repository's pull requests")
 
-// ExternalMerge describes a merge GitHub made of a pull request.
+// ErrAzureDevOpsMerges means the repository's pull requests are completed
+// on Azure DevOps, which is the only way they land (WU-085, A56).
+var ErrAzureDevOpsMerges = errors.New("Azure DevOps merges this repository's pull requests")
+
+// ExternalMerge describes a merge the repository's host made of a pull
+// request: GitHub, or Azure DevOps since WU-085.
 type ExternalMerge struct {
 	Commit   string // the commit at the target's head after the merge
 	HeadSHA  string // the pull request's head that was merged
 	Commits  int    // how many commits the pull request had
-	MergedBy string // the GitHub login that merged
-	// AutoMerge: GitHub merged on MergedBy's behalf once the gate was green
+	MergedBy string // who merged, as the host names them
+	// AutoMerge: the host merged on MergedBy's behalf once the gate was green
 	// (WU-063); MergedBy requested, nobody pressed.
 	AutoMerge bool
 }
 
-// RecordExternalMerge records that GitHub merged the change's pull request
-// (WU-054): the merge record names GitHub's merge commit and the target's
+// RecordExternalMerge records that the host merged the change's pull request
+// (WU-054): the merge record names the host's merge commit and the target's
 // head before it, and the change moves to merged from whatever state it
 // was in. The merge happened whether or not the gate agreed; the caller
 // decides whether that deserves an alert. The merged pipeline files are
@@ -69,21 +74,21 @@ func (e *Engine) RecordExternalMerge(ctx context.Context, changeID string, m Ext
 	}
 	now := e.now().UTC()
 	rec := change.MergeRecord{ChangeID: c.ID, RepoID: c.RepoID, Branch: c.TargetBranch,
-		Merge: change.Merge{Commit: m.Commit, Previous: previous, Strategy: change.StrategyGitHub, RunID: runID, MergedBy: m.MergedBy, AutoMerge: m.AutoMerge, MergedAt: now}}
+		Merge: change.Merge{Commit: m.Commit, Previous: previous, Strategy: change.HostMergeStrategy(repo.Host), RunID: runID, MergedBy: m.MergedBy, AutoMerge: m.AutoMerge, MergedAt: now}}
 	if err := e.store.RecordMerge(ctx, rec); err != nil {
-		return change.Change{}, fmt.Errorf("record GitHub's merge of %s: %w", short(m.Commit), err)
+		return change.Change{}, fmt.Errorf("record the host's merge of %s: %w", short(m.Commit), err)
 	}
 	switch why := approvalCovers(c, runs, m.HeadSHA); {
 	case why != "":
 		// Not the gate's merge: only alert when it brought a pipeline
 		// file, which is what the approval record protects.
-		e.log.Warn("merged on GitHub past the gate; its pipeline files are not recorded as approved", "change", c.ID, "state", c.State, "why", why)
+		e.log.Warn("merged on the host past the gate; its pipeline files are not recorded as approved", "change", c.ID, "state", c.State, "why", why)
 		if touched, err := e.touchesPipeline(ctx, mirror, previous, m.Commit); err != nil || touched {
 			e.raiseUnrecorded(ctx, repo, c.ID, c.TargetBranch)
 		}
 	default:
 		if err := e.approveMerged(ctx, mirror, repo, c.ID, previous, m.Commit); err != nil {
-			e.log.Error("merged on GitHub, but the pipeline files were not recorded as approved", "change", c.ID, "err", err)
+			e.log.Error("merged on the host, but the pipeline files were not recorded as approved", "change", c.ID, "err", err)
 			e.raiseUnrecorded(ctx, repo, c.ID, c.TargetBranch)
 		}
 	}
@@ -99,9 +104,9 @@ func (e *Engine) RecordExternalMerge(ctx context.Context, changeID string, m Ext
 		}
 	}
 	if err != nil {
-		e.log.Warn("change state after GitHub's merge", "change", c.ID, "err", err)
+		e.log.Warn("change state after the host's merge", "change", c.ID, "err", err)
 	}
-	e.log.Info("merged on GitHub", "change", c.ID, "branch", c.TargetBranch, "commit", m.Commit, "by", m.MergedBy)
+	e.log.Info("merged on the host", "host", repo.Host, "change", c.ID, "branch", c.TargetBranch, "commit", m.Commit, "by", m.MergedBy)
 	return e.store.GetChange(ctx, c.ID)
 }
 
@@ -125,7 +130,7 @@ func approvalCovers(c change.Change, runs []run.Run, head string) string {
 		}
 	}
 	if head == "" || approved == "" || approved != head {
-		return fmt.Sprintf("the approval stands for %s, GitHub merged %s", short(approved), short(head))
+		return fmt.Sprintf("the approval stands for %s, the host merged %s", short(approved), short(head))
 	}
 	return ""
 }
@@ -148,7 +153,7 @@ func (e *Engine) touchesPipeline(ctx context.Context, m *gitops.Mirror, previous
 	return false, nil
 }
 
-// previousHead works out the target's head before GitHub's merge commit:
+// previousHead works out the target's head before the host's merge commit:
 // the first parent of a merge commit; for a one-parent commit, the commit
 // below the rebased pull-request commits when the commits on the target
 // match the pull request's by subject and author (a rebase merge), else
@@ -156,7 +161,7 @@ func (e *Engine) touchesPipeline(ctx context.Context, m *gitops.Mirror, previous
 func (e *Engine) previousHead(ctx context.Context, m *gitops.Mirror, em ExternalMerge) (string, error) {
 	top, err := m.Commit(ctx, em.Commit)
 	if err != nil {
-		return "", fmt.Errorf("GitHub's merge commit %s is not on the remote: %w", short(em.Commit), err)
+		return "", fmt.Errorf("the host's merge commit %s is not on the remote: %w", short(em.Commit), err)
 	}
 	switch {
 	case len(top.Parents) == 0:

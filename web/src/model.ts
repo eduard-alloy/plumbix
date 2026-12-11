@@ -39,7 +39,7 @@ export interface Repo {
   /** Plumbix gates the repository's GitHub pull requests with check runs (WU-054). */
   pull_requests?: boolean
   /** Who lands changes: Plumbix pushes, or GitHub merges pull requests and Plumbix records it. */
-  merger: 'plumbix' | 'github'
+  merger: 'plumbix' | 'github' | 'azuredevops'
   /** Polling and pull-request intake are stopped (WU-065). */
   paused?: boolean
   created_at: string
@@ -353,7 +353,7 @@ export interface RepoSettings {
   token_updated_at?: string
   /** The gating settings (WU-054), settable here after registration (WU-055). */
   pull_requests?: boolean
-  merger?: 'plumbix' | 'github'
+  merger?: 'plumbix' | 'github' | 'azuredevops'
   /** How Plumbix's own merges land (WU-064). */
   merge_strategy?: 'squash' | 'merge' | 'rebase'
   /** Polling and intake stopped (WU-065). */
@@ -364,7 +364,7 @@ export interface RepoSettings {
 export interface RepoSettingsPatch {
   guidance?: string
   pull_requests?: boolean
-  merger?: 'plumbix' | 'github' | ''
+  merger?: 'plumbix' | 'github' | 'azuredevops' | ''
   merge_strategy?: 'squash' | 'merge' | 'rebase'
   paused?: boolean
 }

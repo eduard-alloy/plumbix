@@ -1703,7 +1703,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: Codes invalid_state (not approved, or a merge is in progress), source_moved, target_moved, push_rejected, push_refused (the host's rules refused the update; the message names them), push_denied, github_merges (the repository lets GitHub merge its pull requests; merge the pull request there and Plumbix records it).
+          description: Codes invalid_state (not approved, or a merge is in progress), source_moved, target_moved, push_rejected, push_refused (the host's rules refused the update; the message names them), push_denied, github_merges (the repository lets GitHub merge its pull requests; merge the pull request there and Plumbix records it), azuredevops_merges (the same on Azure DevOps, where it is the only way a pull request lands).
           content:
             application/json:
               schema:
@@ -2011,7 +2011,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     Conflict:
-      description: The repo is already registered, or another change is open on the same source branch.
+      description: The repo is already registered, or another change is open on the same source branch (conflict); or the repository is on Azure DevOps with pull_requests set, where a change is opened only as a pull request (pull_request_required, WU-085).
       content:
         application/json:
           schema:
@@ -2071,12 +2071,12 @@ components:
           items:
             $ref: "#/components/schemas/Branch"
         pull_requests:
-          description: Gate the repository's GitHub pull requests (WU-054). GitHub repositories only.
+          description: Gate the repository's pull requests (WU-054). GitHub and, since WU-085, Azure DevOps repositories.
           type: boolean
         merger:
-          description: plumbix or github. Defaults to github when pull_requests is set, plumbix otherwise.
+          description: plumbix, github or azuredevops. Defaults to the host (github, azuredevops) when pull_requests is set, plumbix otherwise. An Azure DevOps repository with pull_requests accepts azuredevops only (WU-085).
           type: string
-          enum: [plumbix, github]
+          enum: [plumbix, github, azuredevops]
         merge_strategy:
           type: string
           enum: [squash, merge, rebase]
@@ -2103,12 +2103,12 @@ components:
           type: string
           enum: [squash, merge, rebase]
         pull_requests:
-          description: Plumbix watches the repository's GitHub pull requests, opens a change per pull request and posts its verdicts as check runs (WU-054). GitHub only.
+          description: Plumbix watches the repository's GitHub pull requests, opens a change per pull request and posts its verdicts as check runs (WU-054). GitHub; on Azure DevOps (WU-085) pull requests become changes and Azure DevOps completes them, verdict publishing follows.
           type: boolean
         merger:
           description: Who lands a change. plumbix pushes the validated tree; github merges the pull request and Plumbix records it (a change without a pull request still merges through Plumbix). The server always sends it; it is optional here so repository objects recorded before WU-054 still validate.
           type: string
-          enum: [plumbix, github]
+          enum: [plumbix, github, azuredevops]
         paused:
           description: Polling and pull-request intake are stopped for the repository (WU-065).
           type: boolean
@@ -3019,7 +3019,7 @@ components:
         merger:
           description: Who lands changes. Left out of a request it stays as it is; empty in a request it takes the default for pull_requests (github with it, plumbix without). A response always names one.
           type: string
-          enum: [plumbix, github, ""]
+          enum: [plumbix, github, azuredevops, ""]
         merge_strategy:
           description: How Plumbix's own merges land (squash, merge or rebase); GitHub's merges of pull requests are not affected. Settable after registration (WU-064).
           type: string

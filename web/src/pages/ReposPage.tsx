@@ -393,7 +393,7 @@ export function ReposPage() {
                       {count} {count === 1 ? 'change' : 'changes'}
                     </span>
                     <MergeStrategyPicker repo={r} />
-                    {gated.pull_requests && <span className="host-badge">Pull requests · {gated.merger === 'github' ? 'GitHub' : 'Plumbix'} merges</span>}
+                    {gated.pull_requests && <span className="host-badge">Pull requests · {gated.merger === 'github' ? 'GitHub' : gated.merger === 'azuredevops' ? 'Azure DevOps' : 'Plumbix'} merges</span>}
                     {r.paused && <span className="host-badge paused">Paused</span>}
                     <span className="spacer" />
                     {r.host !== 'git' && (

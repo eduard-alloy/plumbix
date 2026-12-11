@@ -189,7 +189,7 @@ cabinet.med, a private GitHub repository registered on the same server and drive
 | WU-083 | A pull request whose head Plumbix merged through an API-submitted change is not reopened from its body: the sync recognises the merge by branch and head (`Store.LastChangeOnBranch`), closes the pull request with a comment naming the merge; a moved head is a new pull request (Chart-AI's third-day ask, A53) | F-010 | ✅ |
 | WU-084 | `make install`: the services run the installed copy under `$(PREFIX)/bin` (default `~/.local`), which only a successful build replaces, then restarts the loaded launchd agents (A54, A55) | — | ✅ |
 | next | Chart-AI's requirement list, one unit per surface it needs (added as each requirement arrives) | F-010 | ⚪ |
-| WU-085 | Azure DevOps pull requests as changes (Kai milestone MD2X5E, A56 to A59): the host seam, `pull_requests` with `merger: azuredevops` and no other, `submit_change` refused there, intake by polling; the design of the whole gate is in its file | F-010 | 🔄 |
+| WU-085 | Azure DevOps pull requests as changes (Kai milestone MD2X5E, A56 to A59): the host seam, `pull_requests` with `merger: azuredevops` and no other, `submit_change` refused there, intake by polling; the design of the whole gate is in its file | F-010 | ✅ |
 | WU-086 | Azure DevOps verdicts: `plumbix/gate` and `plumbix/<validator>` statuses on the iteration, one comment thread per pull request, the reader's contract | F-010 | ⚪ |
 | WU-087 | Azure DevOps hold and approval: the status policy read, votes tied to the validated head, completion recorded, `gate_bypassed` with `policy_bypassed` | F-010 | ⚪ |
 | WU-088 | Azure DevOps report (API, CLI, card panel), `docs/azuredevops.md`, ARCHITECTURE.md 5.5b | F-010 | ⚪ |

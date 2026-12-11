@@ -17,7 +17,9 @@ import (
 	"github.com/eduard-alloy/plumbix/internal/run"
 )
 
-// API is what the package needs from GitHub; *host.GitHub implements it.
+// API is what the package needs from a host's pull requests, in GitHub's
+// shapes: *host.GitHub implements it, and *host.AzureDevOps by
+// translating (WU-085).
 type API interface {
 	ListPullRequests(ctx context.Context, repo change.Repo, state string) ([]host.PullRequest, error)
 	GetPullRequest(ctx context.Context, repo change.Repo, number int) (host.PullRequest, error)
@@ -54,8 +56,8 @@ type Store interface {
 	alert.Store
 }
 
-// ErrNoAPI means the repository's host has no pull-request API: it is not
-// GitHub, or the registry has no GitHub adapter.
+// ErrNoAPI means the repository's host has no pull-request API: it is
+// neither GitHub nor Azure DevOps, or the registry has no adapter for it.
 var ErrNoAPI = errors.New("the repository's host has no pull-request API")
 
 // Reasons a gate_bypassed alert gives.
@@ -79,7 +81,7 @@ type Syncer struct {
 
 // apiFor returns the pull-request API of the repository's host.
 func apiFor(hosts host.Source, repo change.Repo) (API, error) {
-	if repo.Host != change.HostGitHub || hosts == nil {
+	if (repo.Host != change.HostGitHub && repo.Host != change.HostAzureDevOps) || hosts == nil {
 		return nil, ErrNoAPI
 	}
 	h, err := hosts.Hosts().For(repo)
@@ -91,6 +93,14 @@ func apiFor(hosts host.Source, repo change.Repo) (API, error) {
 		return nil, ErrNoAPI
 	}
 	return api, nil
+}
+
+// hostName is the repository's host as a sentence names it.
+func hostName(repo change.Repo) string {
+	if repo.Host == change.HostAzureDevOps {
+		return "Azure DevOps"
+	}
+	return "GitHub"
 }
 
 func (s *Syncer) now() time.Time {
@@ -230,7 +240,7 @@ func (s *Syncer) landedByPlumbix(ctx context.Context, repo change.Repo, pr host.
 // mergedByPlumbix reports whether Plumbix merged the change itself: a
 // merge record with its own strategy and no login as the merger.
 func mergedByPlumbix(c change.Change) bool {
-	return c.State == change.Merged && c.Merge != nil && c.Merge.Strategy != change.StrategyGitHub && c.Merge.MergedBy == ""
+	return c.State == change.Merged && c.Merge != nil && !change.HostMerged(c.Merge.Strategy) && c.Merge.MergedBy == ""
 }
 
 // closeLanded closes a pull request whose change Plumbix merged, again:
@@ -498,7 +508,7 @@ func (s *Syncer) raiseBypass(ctx context.Context, repo change.Repo, c change.Cha
 			why = append(why, fmt.Sprintf("%s is not a required check on %s, so Plumbix could hold nothing", GateName, pr.Base.Branch))
 		}
 	}
-	msg := fmt.Sprintf("Pull request #%d (%s) was merged on GitHub by %s while %s.", pr.Number, pr.Title, mergedBy, strings.Join(why, " and "))
+	msg := fmt.Sprintf("Pull request #%d (%s) was merged on %s by %s while %s.", pr.Number, pr.Title, hostName(repo), mergedBy, strings.Join(why, " and "))
 	a := alert.Alert{Kind: alert.GateBypassed, Key: fmt.Sprintf("%s#%d", repo.ID, pr.Number), RepoID: repo.ID, Message: msg, CreatedAt: s.now().UTC(),
 		Details: map[string]any{"number": pr.Number, "url": pr.URL, "merged_by": mergedBy, "commit": pr.MergeCommitSHA, "change_id": c.ID, "state": string(before), "reasons": reasons}}
 	if _, created, err := s.Store.Raise(ctx, a); err != nil {

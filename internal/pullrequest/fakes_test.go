@@ -42,13 +42,21 @@ type fakeGitHub struct {
 	commentErr  error
 	nextID      int64
 	calls       []string
+	kind        string // the host the fake stands for; empty is GitHub
+	createErr   error  // what CreateCheckRun answers, when set
 }
 
 func newFakeGitHub() *fakeGitHub {
 	return &fakeGitHub{prs: map[int]host.PullRequest{}, reviews: map[int][]host.Review{}, updated: map[int64]host.CheckRun{}, known: true, required: []string{GateName}}
 }
 
-func (f *fakeGitHub) Kind() string                         { return change.HostGitHub }
+func (f *fakeGitHub) Kind() string {
+	if f.kind != "" {
+		return f.kind
+	}
+	return change.HostGitHub
+}
+
 func (f *fakeGitHub) Auth(change.Repo) (gitops.Auth, bool) { return gitops.Auth{}, false }
 func (f *fakeGitHub) TokenExpiry(context.Context) (time.Time, bool, error) {
 	return time.Time{}, false, nil
@@ -88,6 +96,9 @@ func (f *fakeGitHub) ListReviews(_ context.Context, _ change.Repo, n int) ([]hos
 func (f *fakeGitHub) CreateCheckRun(_ context.Context, _ change.Repo, c host.CheckRun) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.createErr != nil {
+		return 0, f.createErr
+	}
 	f.nextID++
 	f.created = append(f.created, c)
 	return f.nextID, nil
@@ -256,20 +267,27 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessOn(t, change.HostGitHub, "https://github.com/a/b")
+}
+
+// newHarnessOn is a harness whose repository lives on the given host.
+func newHarnessOn(t *testing.T, kind, url string) *harness {
+	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "plumbix.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	svc := change.NewService(db)
-	repo, err := svc.RegisterRepo(ctx, change.RepoInput{Host: change.HostGitHub, URL: "https://github.com/a/b", PullRequests: true})
+	repo, err := svc.RegisterRepo(ctx, change.RepoInput{Host: kind, URL: url, PullRequests: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	gh := newFakeGitHub()
+	gh.kind = kind
 	eng := &fakeEngine{db: db, outcome: change.NeedsHuman, head: "h1"}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	s := &Syncer{Hosts: host.Registry{change.HostGitHub: gh}, Store: db, Changes: svc, Engine: eng, Log: log, Now: func() time.Time { return t0 }}
+	s := &Syncer{Hosts: host.Registry{kind: gh}, Store: db, Changes: svc, Engine: eng, Log: log, Now: func() time.Time { return t0 }}
 	return &harness{db: db, gh: gh, eng: eng, svc: svc, s: s, repo: repo}
 }
 

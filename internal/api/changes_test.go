@@ -311,9 +311,36 @@ func TestRepoWithPullRequests(t *testing.T) {
 	if plain.PullRequests || plain.Merger != change.MergerPlumbix {
 		t.Errorf("plain repo = %+v", plain)
 	}
-	bad := a.do(http.MethodPost, "/api/v1/repos", `{"host": "azuredevops", "url": "https://dev.azure.com/o/p/_git/r", "pull_requests": true}`)
+	bad := a.do(http.MethodPost, "/api/v1/repos", `{"host": "git", "url": "/srv/app.git", "pull_requests": true}`)
 	if bad.Code != http.StatusBadRequest {
-		t.Errorf("pull requests on Azure DevOps: %d %s", bad.Code, bad.Body.String())
+		t.Errorf("pull requests on a plain git remote: %d %s", bad.Code, bad.Body.String())
 	}
+	az := a.do(http.MethodPost, "/api/v1/repos", `{"host": "azuredevops", "url": "https://dev.azure.com/o/p/_git/r", "pull_requests": true}`)
+	if az.Code != http.StatusCreated {
+		t.Errorf("pull requests on Azure DevOps (WU-085): %d %s", az.Code, az.Body.String())
+	}
+	o.check("Repo", az)
 	o.check("RepoList", a.do(http.MethodGet, "/api/v1/repos", ""))
+}
+
+// TestAzureDevOpsOneDoor (WU-085, A56): on an Azure DevOps repository
+// that watches pull requests, a change submitted through the API is
+// refused with pull_request_required; the pull request is the one door.
+func TestAzureDevOpsOneDoor(t *testing.T) {
+	a := newTestAPI(t)
+	rec := a.do(http.MethodPost, "/api/v1/repos", `{"host": "azuredevops", "url": "https://dev.azure.com/o/p/_git/r", "pull_requests": true}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create repo: %d %s", rec.Code, rec.Body.String())
+	}
+	repo := decode[change.Repo](t, rec)
+	if repo.Merger != change.MergerAzureDevOps {
+		t.Fatalf("merger = %q", repo.Merger)
+	}
+	rec = a.do(http.MethodPost, "/api/v1/changes", changeBody(repo.ID, "feat"))
+	if e := decode[apiError](t, rec).Error; rec.Code != http.StatusConflict || e.Code != "pull_request_required" || !strings.Contains(e.Message, "pull request") {
+		t.Fatalf("submit: %d %s", rec.Code, rec.Body.String())
+	}
+	if list := decode[struct{ Changes []change.Change }](t, a.do(http.MethodGet, "/api/v1/changes?repo_id="+repo.ID, "")); len(list.Changes) != 0 {
+		t.Errorf("a refused submission left a change: %+v", list.Changes)
+	}
 }

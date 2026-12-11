@@ -468,9 +468,10 @@ function approvedBy(a: NonNullable<Change['human_approval']>): string {
   return a.source === 'github_review' ? `Approved on GitHub by ${a.by}` : `Approved by ${a.by}`
 }
 
-/** mergedBy words who landed the change: Plumbix, a person on GitHub, or GitHub's auto-merge on a requester's behalf (WU-063). */
+/** mergedBy words who landed the change: Plumbix, a person on the host, or the host's automatic merge on a requester's behalf (WU-063); the host is GitHub or, since WU-085, Azure DevOps. */
 function mergedBy(m: NonNullable<Change['merge']>): string {
-  if (m.strategy !== 'github') return 'Plumbix'
-  if (m.auto_merge) return `GitHub auto-merge, requested by ${m.merged_by ?? 'unknown'}`
-  return m.merged_by ? `GitHub, by ${m.merged_by}` : 'GitHub'
+  if (m.strategy !== 'github' && m.strategy !== 'azuredevops') return 'Plumbix'
+  const host = m.strategy === 'azuredevops' ? 'Azure DevOps' : 'GitHub'
+  if (m.auto_merge) return `${host} ${m.strategy === 'azuredevops' ? 'auto-complete' : 'auto-merge'}, requested by ${m.merged_by ?? 'unknown'}`
+  return m.merged_by ? `${host}, by ${m.merged_by}` : host
 }

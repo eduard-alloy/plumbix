@@ -29,7 +29,7 @@ func TestRepoMergerDefaults(t *testing.T) {
 		field string
 	}{
 		{change.RepoInput{Host: "github", URL: "https://github.com/a/b", Merger: "gitlab"}, "merger"},
-		{change.RepoInput{Host: "azuredevops", URL: "https://dev.azure.com/o/p/_git/r", PullRequests: true}, "pull_requests"},
+		{change.RepoInput{Host: "git", URL: "/srv/app.git", PullRequests: true}, "pull_requests"},
 		{change.RepoInput{Host: "git", URL: "/srv/app.git", Merger: "github"}, "merger"},
 	}
 	for _, tc := range bad {
@@ -80,13 +80,6 @@ func TestSetRepoMerging(t *testing.T) {
 	got, err = s.SetRepoMerging(ctx, r.ID, false, "")
 	if err != nil || got.PullRequests || got.Merger != change.MergerPlumbix {
 		t.Fatalf("pull requests off = %+v, %v", got, err)
-	}
-	az, err := s.RegisterRepo(ctx, change.RepoInput{Host: "azuredevops", URL: "https://dev.azure.com/o/p/_git/r"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.SetRepoMerging(ctx, az.ID, true, ""); problems(t, err)["pull_requests"] == "" {
-		t.Errorf("azure with pull requests: %v", err)
 	}
 	if _, err := s.SetRepoMerging(ctx, r.ID, false, "gitlab"); problems(t, err)["merger"] == "" {
 		t.Errorf("unknown merger: %v", err)

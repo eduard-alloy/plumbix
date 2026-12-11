@@ -44,11 +44,35 @@ func (s State) NeedsPerson() bool { return s == NeedsHuman || s == Escalated || 
 const (
 	MergerPlumbix = "plumbix" // Plumbix pushes the validated tree
 	MergerGitHub  = "github"  // GitHub merges the pull request; Plumbix records it
+	// MergerAzureDevOps: Azure DevOps completes the pull request and
+	// Plumbix records it. The only merger of an Azure DevOps repository
+	// that watches pull requests (WU-085, A56).
+	MergerAzureDevOps = "azuredevops"
 )
 
 // StrategyGitHub is the merge strategy recorded when GitHub merged a pull
 // request: GitHub does not say which of its methods it used.
-const StrategyGitHub = "github"
+// StrategyAzureDevOps is the same for a pull request Azure DevOps
+// completed (WU-085).
+const (
+	StrategyGitHub      = "github"
+	StrategyAzureDevOps = "azuredevops"
+)
+
+// HostMergeStrategy is the strategy recorded when the repository's host
+// merged a pull request.
+func HostMergeStrategy(host string) string {
+	if host == HostAzureDevOps {
+		return StrategyAzureDevOps
+	}
+	return StrategyGitHub
+}
+
+// HostMerged reports whether a merge strategy names a host's own merge of
+// a pull request rather than one Plumbix pushed.
+func HostMerged(strategy string) bool {
+	return strategy == StrategyGitHub || strategy == StrategyAzureDevOps
+}
 
 // Repo is a registered git repository.
 type Repo struct {
@@ -58,11 +82,12 @@ type Repo struct {
 	ProtectedBranches []string `json:"protected_branches"`
 	MergeStrategy     string   `json:"merge_strategy"`
 	// PullRequests says Plumbix watches the repository's pull requests and
-	// gates them with check runs (WU-054); GitHub only.
+	// gates them (WU-054): GitHub, and Azure DevOps since WU-085.
 	PullRequests bool `json:"pull_requests,omitempty"`
-	// Merger is who lands a change: MergerPlumbix or MergerGitHub. GitHub
-	// merges only pull requests; a change without one still merges through
-	// Plumbix.
+	// Merger is who lands a change: MergerPlumbix, MergerGitHub or
+	// MergerAzureDevOps. GitHub merges only pull requests; a change without
+	// one still merges through Plumbix. An Azure DevOps repository that
+	// watches pull requests takes changes only as pull requests (A56).
 	Merger string `json:"merger"`
 	// Paused stops polling and pull-request intake for the repository
 	// (WU-065); changes submitted through the API still run and merge.
@@ -266,6 +291,10 @@ type Filter struct {
 var (
 	ErrNotFound = errors.New("not found")
 	ErrConflict = errors.New("conflict")
+	// ErrPullRequestRequired refuses a change submitted through the API on
+	// an Azure DevOps repository that watches pull requests: Plumbix does
+	// not merge there, so the pull request is the one door (WU-085, A56).
+	ErrPullRequestRequired = errors.New("changes on this repository are opened as pull requests")
 )
 
 // Store persists repos and changes.

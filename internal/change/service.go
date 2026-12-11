@@ -166,11 +166,15 @@ func (s *Service) Submit(ctx context.Context, in ChangeInput) (Change, error) {
 	if err != nil {
 		return Change{}, err
 	}
-	if _, err := s.store.GetRepo(ctx, in.RepoID); err != nil {
+	repo, err := s.store.GetRepo(ctx, in.RepoID)
+	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return Change{}, fmt.Errorf("%w: repo %s", ErrNotFound, in.RepoID)
 		}
 		return Change{}, err
+	}
+	if repo.Host == HostAzureDevOps && repo.PullRequests && in.PullRequest == nil {
+		return Change{}, fmt.Errorf("%w: open a pull request from %s on Azure DevOps and Plumbix takes it as the change", ErrPullRequestRequired, in.SourceBranch)
 	}
 	criteria, ref := in.AcceptanceCriteria, in.CriteriaSetRef
 	if in.CriteriaSet != "" {

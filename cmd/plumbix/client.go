@@ -161,8 +161,8 @@ func runRepo(args []string, stdout, stderr io.Writer) int {
 	c.fs.StringVar(&in.URL, "url", "", "HTTPS clone URL (repo add)")
 	c.fs.Var(&in.ProtectedBranches, "protected", "protected branch, repeatable (repo add, default main)")
 	c.fs.StringVar(&in.MergeStrategy, "merge-strategy", "", "squash, merge or rebase (repo add, default squash)")
-	c.fs.BoolVar(&in.PullRequests, "pull-requests", false, "gate the repository's GitHub pull requests with check runs (repo add, repo set)")
-	c.fs.StringVar(&in.Merger, "merger", "", "who lands changes: plumbix or github (repo add, repo set; default github with --pull-requests, else plumbix)")
+	c.fs.BoolVar(&in.PullRequests, "pull-requests", false, "take the repository's GitHub or Azure DevOps pull requests as changes and gate them (repo add, repo set)")
+	c.fs.StringVar(&in.Merger, "merger", "", "who lands changes: plumbix, github or azuredevops (repo add, repo set; default the host with --pull-requests, else plumbix)")
 	branch := c.fs.String("branch", "", "only runs of this branch (repo runs)")
 	paused := c.fs.Bool("paused", false, "stop polling and pull-request intake for the repository; --paused=false resumes (repo set)")
 	by := c.fs.String("by", defaultApprover(), "who removes the repository, as Plumbix should record it (repo remove)")
@@ -197,7 +197,7 @@ func runRepo(args []string, stdout, stderr io.Writer) int {
 			}
 		})
 		if len(set) == 0 {
-			return usageError(stderr, "usage: plumbix repo set <id> [--pull-requests[=false]] [--merger plumbix|github] [--merge-strategy squash|merge|rebase] [--paused[=false]]")
+			return usageError(stderr, "usage: plumbix repo set <id> [--pull-requests[=false]] [--merger plumbix|github|azuredevops] [--merge-strategy squash|merge|rebase] [--paused[=false]]")
 		}
 		body, _ := json.Marshal(set)
 		return c.call(http.MethodPut, "/api/v1/repos/"+url.PathEscape(pos[1])+"/settings", body)
@@ -219,7 +219,7 @@ func runRepo(args []string, stdout, stderr io.Writer) int {
 		}
 		return c.call(http.MethodGet, path, nil)
 	}
-	return usageError(stderr, "usage: plumbix repo add --host <host> --url <url> [--pull-requests] [--merger plumbix|github] | repo set <id> [--pull-requests[=false]] [--merger plumbix|github] [--merge-strategy squash|merge|rebase] [--paused[=false]] | repo remove <id> [--by <name>] | repo list [--removed] | repo show <id> | repo github <id> | repo runs <id> [--branch <b>]")
+	return usageError(stderr, "usage: plumbix repo add --host <host> --url <url> [--pull-requests] [--merger plumbix|github|azuredevops] | repo set <id> [--pull-requests[=false]] [--merger plumbix|github|azuredevops] [--merge-strategy squash|merge|rebase] [--paused[=false]] | repo remove <id> [--by <name>] | repo list [--removed] | repo show <id> | repo github <id> | repo runs <id> [--branch <b>]")
 }
 
 // runSubmit handles "plumbix submit -f <file|->".

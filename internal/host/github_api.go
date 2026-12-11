@@ -281,14 +281,20 @@ func (g *GitHub) RequiredChecks(ctx context.Context, repo change.Repo, branch st
 	return nil, false, err
 }
 
-// StatusError is a GitHub answer with an unexpected status.
+// StatusError is a host's answer with an unexpected status. Host names
+// the service; empty means GitHub.
 type StatusError struct {
 	Status int
 	Path   string
+	Host   string
 }
 
 func (e *StatusError) Error() string {
-	return fmt.Sprintf("GitHub %s: status %d", e.Path, e.Status)
+	host := e.Host
+	if host == "" {
+		host = "GitHub"
+	}
+	return fmt.Sprintf("%s %s: status %d", host, e.Path, e.Status)
 }
 
 func isStatus(err error, statuses ...int) bool {
