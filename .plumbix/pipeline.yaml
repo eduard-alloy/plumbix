@@ -38,13 +38,6 @@ steps:
     external: true
     needs: [build, test, lint, web]
     timeout: 30m0s
-  - name: ai-grok
-    image: plumbix-ai-validator:dev
-    validator: true
-    reviewer: grok-4
-    advisory: true
-    effort: low
-    needs: [build, test, lint, web]
   - name: ai-claude
     image: plumbix-claude-code-validator:dev
     validator: true
